@@ -49,9 +49,9 @@ GROUP_X = [f * FIG_W for f in LABEL_FRACS]  # bar group centers in inches, under
 BOOM_GAP = 0.22  # room for the training-length label above the dashed box
 BOOM_OVERLAP = 0.20  # the illustration's transparent lower band slides behind the plots to save height
 ROW_H = 0.82
-ROW_GAP = 0.18
+ROW_GAP = 0.12
 LEGEND_H = 0.22
-LEGEND_GAP = 0.08
+LEGEND_GAP = 0.03
 MARGIN_T, MARGIN_B = 0.04, 0.04
 BAR_W = 0.18
 BAR_GAP = 0.025
@@ -147,7 +147,7 @@ def add_training_box(fig, y_bottom, y_top):
     w = GROUP_W + 0.1
     x0 = GROUP_X[TRAIN_STANDOFF] - w / 2
     ax.add_patch(Rectangle((x0, y_bottom), w, y_top - y_bottom, facecolor="none", edgecolor=TRAIN_EDGE,
-                           linewidth=0.9, linestyle=(0, (4, 2.5)), zorder=5))
+                           linewidth=1.5, linestyle=(0, (3, 1.6)), zorder=5))
     ax.text(x0, y_top + 0.03, TRAIN_LABEL, ha="left", va="bottom", fontsize=6.5, color=TRAIN_EDGE,
             path_effects=bold(TRAIN_EDGE, 0.3), zorder=6)
 
@@ -159,8 +159,8 @@ def add_legend(fig, y0):
     handles = [Patch(facecolor=c, edgecolor="none", label=t) for t, c in TASK_COLORS.items()]
     handles.append(Line2D([], [], color=AVG_COLOR, linewidth=1.0, marker="D", markersize=4.5,
                           markeredgecolor="white", markeredgewidth=0.8, label=AVG_LABEL))
-    ax.legend(handles=handles, loc="center", ncol=4, frameon=False, fontsize=6.5,
-              handlelength=0.9, handleheight=0.9, columnspacing=0.9, handletextpad=0.4)
+    ax.legend(handles=handles, loc="center", ncol=4, frameon=False, fontsize=6.3,
+              handlelength=0.8, handleheight=0.8, columnspacing=0.7, handletextpad=0.3)
 
 
 def main():
