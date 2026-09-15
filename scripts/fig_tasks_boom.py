@@ -14,7 +14,7 @@ import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib import font_manager
+from matplotlib import font_manager, transforms
 from matplotlib.patheffects import withStroke
 from matplotlib.ticker import FormatStrFormatter, MaxNLocator, MultipleLocator
 
@@ -95,13 +95,14 @@ def bold(color, width=0.5):
     return [withStroke(linewidth=width, foreground=color)]
 
 
-def badge(ax, x, y, number, color, size=6.5, coords="axes"):
-    """Draw a numbered circular badge in the task color."""
-    ax.text(
-        x, y, str(number), transform=ax.transAxes if coords == "axes" else ax.transData,
-        ha="center", va="center", fontsize=size, color="white", zorder=10, path_effects=bold("white", 0.4),
-        bbox=dict(boxstyle="circle,pad=0.3", facecolor=color, edgecolor="white", linewidth=0.8),
-    )
+def badge(ax, x, y, number, color, size=8.5, coords="axes", shift_pt=0.0):
+    """Draw a numbered square badge in the task color, optionally shifted right by points."""
+    tr = ax.transAxes if coords == "axes" else ax.transData
+    tr = transforms.offset_copy(tr, fig=ax.figure, x=shift_pt, units="points")
+    ax.plot([x], [y], marker="s", markersize=size * 1.55, markerfacecolor=color, markeredgecolor="white",
+            markeredgewidth=0.8, linestyle="none", transform=tr, zorder=9, clip_on=False)
+    ax.text(x, y, str(number), transform=tr, ha="center", va="center_baseline", fontsize=size,
+            color="white", zorder=10, path_effects=bold("white", 0.4))
 
 
 def add_frames(fig, y0, task):
@@ -120,7 +121,7 @@ def add_frames(fig, y0, task):
         ax.set_xticks([]); ax.set_yticks([])
         for sp in ax.spines.values():
             sp.set_edgecolor(color); sp.set_linewidth(1.6)
-        badge(ax, 0.1, 0.86, k + 1, color)
+        badge(ax, 0.115, 0.845, k + 1, color)
     return t, d3, np.array(actual), color
 
 
@@ -141,11 +142,16 @@ def add_plot(fig, y0, t, d3, marks, color, label_x):
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
     ax.tick_params(length=2.5, width=0.6, pad=2)
-    ax.set_ylabel(r"$d_3$ (m)", labelpad=3)
+    ax.set_ylabel(r"$d_3$ (m)", labelpad=3, path_effects=bold(INK))
     if label_x:
-        ax.set_xlabel("Time (s)", labelpad=1.5)
+        ax.set_xlabel("Time (s)", labelpad=1.5, path_effects=bold(INK))
+    ax.figure.canvas.draw()
+    for label in ax.get_xticklabels() + ax.get_yticklabels():
+        label.set_color(INK)
+        label.set_path_effects(bold(INK, 0.4))
     for k, tm in enumerate(marks):
-        badge(ax, tm, np.interp(tm, t, d3), k + 1, color, coords="data")
+        shift = 5.0 if tm < 0.03 * t[-1] else 0.0
+        badge(ax, tm, np.interp(tm, t, d3), k + 1, color, coords="data", shift_pt=shift)
 
 
 def main():
