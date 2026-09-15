@@ -1,10 +1,12 @@
 """Build the task overview figure: four wrist-camera frames per task next to boom extension d3 over time.
 
-Run with: uv run --with matplotlib python scripts/fig_tasks_boom.py
+Run with: uv run --with matplotlib python scripts/fig_tasks_boom.py [--shared]
+The --shared flag puts all tasks on one d3 axis and writes a separate *_shared file.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -32,14 +34,15 @@ D3_INDEX = 2
 FIG_W = 7.16  # IEEE two-column text width in inches
 FRAME_H = 0.78
 FRAME_W = FRAME_H * 4 / 3
-FRAME_GAP = 0.05
-TITLE_H = 0.17
-XTICK_H = 0.26
-MARGIN_T = 0.06
-MARGIN_B = 0.07
+FRAME_GAP = 0.04
+TITLE_H = 0.15
+XTICK_H = 0.15  # room for tick labels between rows
+XLABEL_H = 0.11  # extra room for the single "Time (s)" label under the last row
+MARGIN_T = 0.04
+MARGIN_B = 0.03
 MARGIN_L = 0.02
-PLOT_X0 = MARGIN_L + 4 * FRAME_W + 3 * FRAME_GAP + 0.52
-PLOT_X1 = FIG_W - 0.06
+PLOT_X0 = MARGIN_L + 4 * FRAME_W + 3 * FRAME_GAP + 0.44
+PLOT_X1 = FIG_W - 0.05
 INK = "#222222"
 MUTED = "#6B6B6B"
 GRID = "#DDDDDD"
@@ -105,10 +108,10 @@ def badge(ax, x, y, number, color, size=8.5, coords="axes", shift_pt=0.0):
             color="white", zorder=10, path_effects=bold("white", 0.4))
 
 
-def add_frames(fig, y0, task):
+def add_frames(fig, y0, task, episode):
     """Place the four framed screenshots for one task row; return frame times."""
     title, folder, color, times = task
-    t, d3, frame_t, offset, cap = load_episode(ROOT / "data" / folder)
+    t, d3, frame_t, offset, cap = episode
     fig.text(MARGIN_L / FIG_W, (y0 + FRAME_H + 0.05) / fig.get_figheight(), title,
              fontsize=9.5, color=color, va="bottom", ha="left", path_effects=bold(color))
     actual = []
@@ -125,10 +128,10 @@ def add_frames(fig, y0, task):
     return t, d3, np.array(actual), color
 
 
-def add_plot(fig, y0, t, d3, marks, color, label_x):
+def add_plot(fig, y0, t, d3, marks, color, label_x, ylim):
     """Draw d3 over time with numbered markers at the screenshot times."""
     ax = fig.add_axes([PLOT_X0 / FIG_W, y0 / fig.get_figheight(), (PLOT_X1 - PLOT_X0) / FIG_W, FRAME_H / fig.get_figheight()])
-    lo, hi = d3.min(), d3.max()
+    lo, hi = ylim
     pad = 0.12 * (hi - lo)
     ax.fill_between(t, lo - pad, d3, color=color, alpha=0.10, linewidth=0)
     ax.plot(t, d3, color=color, linewidth=1.4, solid_capstyle="round")
@@ -155,18 +158,27 @@ def add_plot(fig, y0, t, d3, marks, color, label_x):
 
 
 def main():
-    """Render the figure to PDF and PNG."""
+    """Render the figure to PDF and PNG, per-task or shared d3 axis."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--shared", action="store_true", help="one d3 axis range for all tasks")
+    shared = parser.parse_args().shared
+    out = OUT.with_name(OUT.name + "_shared") if shared else OUT
+
+    episodes = [load_episode(ROOT / "data" / task[1]) for task in TASKS]
+    all_d3 = np.concatenate([ep[1] for ep in episodes])
     row_h = TITLE_H + FRAME_H + XTICK_H
-    fig_h = len(TASKS) * row_h + MARGIN_T + MARGIN_B
+    fig_h = len(TASKS) * row_h + XLABEL_H + MARGIN_T + MARGIN_B
     fig = plt.figure(figsize=(FIG_W, fig_h))
-    for i, task in enumerate(TASKS):
-        y0 = fig_h - MARGIN_T - (i + 1) * row_h + XTICK_H
-        t, d3, marks, color = add_frames(fig, y0, task)
-        add_plot(fig, y0, t, d3, marks, color, label_x=True)
+    for i, (task, episode) in enumerate(zip(TASKS, episodes)):
+        last = i == len(TASKS) - 1
+        y0 = MARGIN_B + XLABEL_H + XTICK_H + (len(TASKS) - 1 - i) * row_h
+        t, d3, marks, color = add_frames(fig, y0, task, episode)
+        ylim = (all_d3.min(), all_d3.max()) if shared else (d3.min(), d3.max())
+        add_plot(fig, y0, t, d3, marks, color, label_x=last, ylim=ylim)
         print(f"{task[0]}: frames at t = {np.round(marks, 2).tolist()} s, d3 range {d3.min():.3f}-{d3.max():.3f} m")
-    fig.savefig(OUT.with_suffix(".pdf"))
-    fig.savefig(OUT.with_suffix(".png"), dpi=300)
-    print("wrote", OUT.with_suffix(".pdf"), OUT.with_suffix(".png"))
+    fig.savefig(out.with_suffix(".pdf"))
+    fig.savefig(out.with_suffix(".png"), dpi=300)
+    print("wrote", out.with_suffix(".pdf"), out.with_suffix(".png"))
 
 
 if __name__ == "__main__":
