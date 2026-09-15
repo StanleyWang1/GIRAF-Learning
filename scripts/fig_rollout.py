@@ -23,8 +23,10 @@ from fig_style import GRID, INK, MUTED, TASK_COLORS, apply, bold  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "notes" / "figures" / "fig_rollout"
 BOOM_IMAGE = ROOT / "notes" / "figures" / "SUCCESS FIG.png"
-# Horizontal centers of the "1.0 m", "1.5 m", "2.0 m" labels as fractions of the image width, measured from pixels.
-LABEL_FRACS = (0.480, 0.694, 0.906)
+# Horizontal centers of the "1.0 m", "1.5 m", "2.0 m" labels as fractions of the full image width, measured from pixels.
+LABEL_FRACS_FULL = (0.480, 0.694, 0.906)
+IMAGE_CROP_LEFT = 0.08  # fraction of the image width trimmed off the left edge
+LABEL_FRACS = tuple((f - IMAGE_CROP_LEFT) / (1 - IMAGE_CROP_LEFT) for f in LABEL_FRACS_FULL)
 
 TRIALS = 20
 TRAIN_STANDOFF = 0  # index of the only standoff used for demonstrations
@@ -43,14 +45,15 @@ FIG_W = 3.5  # IEEE single-column width in inches
 PNG_WIDTH_PX = 1000
 PDF_RASTER_DPI = 600  # embedded illustration is resampled at this dpi; vectors are unaffected
 MARGIN_L, MARGIN_R = 0.92, 0.02
+TICK_LABEL_W = 0.33  # room reserved for the "100 %" tick labels; policy names end just left of it
 PLOT_W = FIG_W - MARGIN_L - MARGIN_R
-BOOM_H = FIG_W * 708 / 2000  # illustration spans the full figure width at its native aspect
+BOOM_H = FIG_W * 708 / (2000 * (1 - IMAGE_CROP_LEFT))  # cropped illustration spans the full width at native aspect
 GROUP_X = [f * FIG_W for f in LABEL_FRACS]  # bar group centers in inches, under the length labels
 BOOM_GAP = 0.22  # room for the training-length label above the dashed box
 BOOM_OVERLAP = 0.20  # the illustration's transparent lower band slides behind the plots to save height
 ROW_H = 0.82
 ROW_GAP = 0.12
-LEGEND_H = 0.22
+LEGEND_H = 0.36
 LEGEND_GAP = 0.03
 MARGIN_T, MARGIN_B = 0.04, 0.04
 BAR_W = 0.18
@@ -78,7 +81,9 @@ def add_boom(fig, y0):
     ax.set_ylim(0, 1)
     ax.axis("off")
     if BOOM_IMAGE.exists():
-        ax.imshow(plt.imread(BOOM_IMAGE), extent=(0, FIG_W, 0, 1), aspect="auto", interpolation="lanczos")
+        img = plt.imread(BOOM_IMAGE)
+        img = img[:, int(IMAGE_CROP_LEFT * img.shape[1]):]
+        ax.imshow(img, extent=(0, FIG_W, 0, 1), aspect="auto", interpolation="lanczos")
         return
     ax.add_patch(Rectangle((0.02, 0.05), FIG_W - 0.04, 0.9, facecolor="none", edgecolor=MUTED,
                            linestyle=(0, (4, 3)), linewidth=0.7))
@@ -97,8 +102,8 @@ def dodge_diamond(ax, label_bottom, avg):
 
 def add_bars(fig, y0, name, counts):
     """One policy row: task bars plus their average per standoff, greyed box where no data exists."""
-    fig.text(0.03 / FIG_W, (y0 + ROW_H / 2) / fig.get_figheight(), name,
-             fontsize=8.5, color=INK, va="center", ha="left", path_effects=bold(INK))
+    fig.text((MARGIN_L - TICK_LABEL_W) / FIG_W, (y0 + ROW_H / 2) / fig.get_figheight(), name,
+             fontsize=8.5, color=INK, va="center", ha="right", path_effects=bold(INK))
     ax = ax_at(fig, y0, ROW_H)
     ax.patch.set_alpha(0)
     ax.set_xlim(MARGIN_L, FIG_W - MARGIN_R)  # x in figure inches so groups sit under the image labels
@@ -154,13 +159,14 @@ def add_training_box(fig, y_bottom, y_top):
 
 def add_legend(fig, y0):
     """Task color legend centered under the bar rows."""
-    ax = ax_at(fig, y0, LEGEND_H, x0=0.05, w=FIG_W - 0.1)
+    ax = ax_at(fig, y0, LEGEND_H)
     ax.axis("off")
     handles = [Patch(facecolor=c, edgecolor="none", label=t) for t, c in TASK_COLORS.items()]
     handles.append(Line2D([], [], color=AVG_COLOR, linewidth=1.0, marker="D", markersize=4.5,
                           markeredgecolor="white", markeredgewidth=0.8, label=AVG_LABEL))
-    ax.legend(handles=handles, loc="center", ncol=4, frameon=False, fontsize=6.3,
-              handlelength=0.8, handleheight=0.8, columnspacing=0.7, handletextpad=0.3)
+    handles = [handles[0], handles[2], handles[1], handles[3]]  # legend fills columns first; this reads row by row
+    ax.legend(handles=handles, loc="center", ncol=2, frameon=False, fontsize=7,
+              handlelength=0.9, handleheight=0.9, columnspacing=1.6, handletextpad=0.4, labelspacing=0.5)
 
 
 def main():
