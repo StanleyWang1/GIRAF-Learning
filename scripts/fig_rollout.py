@@ -29,7 +29,7 @@ TRAIN_STANDOFF = 0  # index of the only standoff used for demonstrations
 TASKS = list(TASK_COLORS)  # Ring Over Peg, Cable Stringing, Whiteboard Drawing
 AVG_LABEL = "Average"
 AVG_COLOR = "#4A4A4A"
-TRAIN_LABEL = "Training length"
+TRAIN_LABEL = "Training data length"
 
 # Successes out of TRIALS per standoff, in TASKS order. None marks an unevaluated cell.
 POLICIES = {
@@ -39,13 +39,12 @@ POLICIES = {
 
 FIG_W = 3.5  # IEEE single-column width in inches
 PNG_WIDTH_PX = 1000
-MARGIN_L, MARGIN_R = 0.62, 0.06
+MARGIN_L, MARGIN_R = 0.92, 0.06
 PLOT_W = FIG_W - MARGIN_L - MARGIN_R
 BOOM_H = 1.0
-BOOM_GAP = 0.1  # boom illustration carries the length labels, so no header row
-TITLE_H = 0.17
+BOOM_GAP = 0.22  # room for the training-length label above the dashed box
 ROW_H = 0.82
-ROW_GAP = 0.08
+ROW_GAP = 0.18
 LEGEND_H = 0.22
 LEGEND_GAP = 0.08
 MARGIN_T, MARGIN_B = 0.04, 0.04
@@ -91,8 +90,8 @@ def dodge_diamond(ax, label_bottom, avg):
 
 def add_bars(fig, y0, name, counts):
     """One policy row: task bars plus their average per standoff, greyed box where no data exists."""
-    fig.text(0.03 / FIG_W, (y0 + ROW_H + 0.04) / fig.get_figheight(), name,
-             fontsize=8.5, color=INK, va="bottom", ha="left", path_effects=bold(INK))
+    fig.text(0.03 / FIG_W, (y0 + ROW_H / 2) / fig.get_figheight(), name,
+             fontsize=8.5, color=INK, va="center", ha="left", path_effects=bold(INK))
     ax = ax_at(fig, y0, ROW_H)
     ax.set_xlim(0, 3)
     ax.set_ylim(0, 115)  # headroom for value labels above 100 % bars
@@ -141,7 +140,7 @@ def add_training_box(fig, y_bottom, y_top):
     w = 0.94 * PLOT_W / 3
     ax.add_patch(Rectangle((x0, y_bottom), w, y_top - y_bottom, facecolor="none", edgecolor=TRAIN_EDGE,
                            linewidth=0.9, linestyle=(0, (4, 2.5)), zorder=5))
-    ax.text(x0 + 0.04, y_top - 0.03, TRAIN_LABEL, ha="left", va="top", fontsize=6.5, color=TRAIN_EDGE,
+    ax.text(x0, y_top + 0.03, TRAIN_LABEL, ha="left", va="bottom", fontsize=6.5, color=TRAIN_EDGE,
             path_effects=bold(TRAIN_EDGE, 0.3), zorder=6)
 
 
@@ -158,14 +157,14 @@ def add_legend(fig, y0):
 
 def main():
     """Render the figure to PDF and PNG."""
-    fig_h = MARGIN_B + LEGEND_H + LEGEND_GAP + 2 * (TITLE_H + ROW_H) + ROW_GAP + BOOM_GAP + BOOM_H + MARGIN_T
+    fig_h = MARGIN_B + LEGEND_H + LEGEND_GAP + 2 * ROW_H + ROW_GAP + BOOM_GAP + BOOM_H + MARGIN_T
     fig = plt.figure(figsize=(FIG_W, fig_h))
     y = fig_h - MARGIN_T - BOOM_H
     add_boom(fig, y)
     y -= BOOM_GAP
-    box_top = y
+    box_top = y + 0.04  # box stands just proud of the first row's headroom
     for k, (name, counts) in enumerate(POLICIES.items()):
-        y -= TITLE_H + ROW_H + (ROW_GAP if k else 0)
+        y -= ROW_H + (ROW_GAP if k else 0)
         add_bars(fig, y, name, counts)
     add_training_box(fig, y, box_top)
     add_legend(fig, MARGIN_B)
