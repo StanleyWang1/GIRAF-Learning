@@ -9,7 +9,7 @@ from matplotlib.patheffects import withStroke
 TASK_COLORS = {
     "Ring Over Peg": "#C0392B",
     "Cable Stringing": "#2B6CB0",
-    "Whiteboard Drawing": "#2E8B57",
+    "Whiteboard Drawing": "#6ABF69",  # lightened so red and green separate for deutan/protan readers
 }
 INK = "#222222"
 MUTED = "#6B6B6B"
