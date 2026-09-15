@@ -14,6 +14,7 @@ import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib import transforms
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Rectangle
 
@@ -37,6 +38,7 @@ POLICIES = {
 }
 
 FIG_W = 3.5  # IEEE single-column width in inches
+PNG_WIDTH_PX = 1000
 MARGIN_L, MARGIN_R = 0.62, 0.06
 PLOT_W = FIG_W - MARGIN_L - MARGIN_R
 BOOM_H = 1.0
@@ -49,6 +51,8 @@ LEGEND_GAP = 0.08
 MARGIN_T, MARGIN_B = 0.04, 0.04
 BAR_W = 0.22
 BAR_GAP = 0.03
+DIAMOND_PT = 5
+LABEL_PT = 6
 TRAIN_EDGE = "#6E4B9E"
 NO_DATA = "#E6E6E6"
 
@@ -72,6 +76,17 @@ def add_boom(fig, y0):
         return
     ax.add_patch(Rectangle((0.02, 0.05), 2.96, 0.9, facecolor="none", edgecolor=MUTED,
                            linestyle=(0, (4, 3)), linewidth=0.7))
+
+
+def dodge_diamond(ax, label_bottom, avg):
+    """Vertical point offset that moves a value label just clear of the average diamond, or zero."""
+    to_pt = lambda y: ax.transData.transform((0, y))[1] * 72 / ax.figure.dpi
+    lo, hi = to_pt(label_bottom), to_pt(label_bottom) + LABEL_PT
+    half = DIAMOND_PT / 2 + 1
+    up, down = to_pt(avg) + half - lo, to_pt(avg) - half - hi
+    if up <= 0 or down >= 0:
+        return 0.0
+    return up if up < -down else down
 
 
 def add_bars(fig, y0, name, counts):
@@ -101,15 +116,18 @@ def add_bars(fig, y0, name, counts):
         if cell is None:
             ax.add_patch(Rectangle((center - 0.45, 0), 0.9, 115, facecolor=NO_DATA, edgecolor="none", zorder=1))
             continue
+        avg = 100 * sum(cell) / (TRIALS * len(cell))
         for task, n, dx in zip(TASKS, cell, offsets):
             rate = 100 * n / TRIALS
             color = TASK_COLORS[task]
             ax.bar(center + dx, rate, BAR_W, color=color, linewidth=0, zorder=2)
-            ax.text(center + dx, rate + 3, f"{rate:.0f}", ha="center", va="bottom", fontsize=6, color=color,
-                    path_effects=[*bold("white", 1.6), *bold(color, 0.3)], zorder=5)
+            lift = dodge_diamond(ax, rate + 3, avg) if dx == 0 else 0.0
+            tr = transforms.offset_copy(ax.transData, fig=fig, y=lift, units="points")
+            ax.text(center + dx, rate + 3, f"{rate:.0f}", ha="center", va="bottom", fontsize=LABEL_PT, color=color,
+                    transform=tr, path_effects=[*bold("white", 1.6), *bold(color, 0.3)], zorder=5)
         avg_x.append(center)
-        avg_y.append(100 * sum(cell) / (TRIALS * len(cell)))
-    ax.plot(avg_x, avg_y, color=AVG_COLOR, linewidth=1.0, marker="D", markersize=5,
+        avg_y.append(avg)
+    ax.plot(avg_x, avg_y, color=AVG_COLOR, linewidth=1.0, marker="D", markersize=DIAMOND_PT,
             markeredgecolor="white", markeredgewidth=0.8, zorder=4, clip_on=False)
 
 
@@ -152,7 +170,7 @@ def main():
     add_training_box(fig, y, box_top)
     add_legend(fig, MARGIN_B)
     fig.savefig(OUT.with_suffix(".pdf"))
-    fig.savefig(OUT.with_suffix(".png"), dpi=300)
+    fig.savefig(OUT.with_suffix(".png"), dpi=PNG_WIDTH_PX / FIG_W)
     print("wrote", OUT.with_suffix(".pdf"), OUT.with_suffix(".png"))
 
 
