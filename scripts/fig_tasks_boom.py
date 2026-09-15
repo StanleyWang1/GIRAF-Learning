@@ -25,9 +25,9 @@ OUT = ROOT / "notes" / "figures" / "fig5_tasks_boom"
 
 # (title, episode folder, task color, frame timestamps in seconds since episode start)
 TASKS = [
-    ("Ring over peg", "ring_over_peg_episode_0001", "#C0392B", (0.0, 8.0, 14.0, 24.0)),
-    ("Cable stringing", "cable_stringing_episode_0002", "#2B6CB0", (5.0, 15.0, 27.0, 36.0)),
-    ("Whiteboard drawing", "whiteboard_checkmark_episode_0008", "#2E8B57", (0.0, 7.0, 11.0, 14.0)),
+    ("Ring Over Peg", "ring_over_peg_episode_0001", "#C0392B", (0.0, 8.0, 14.0, 24.0)),
+    ("Cable Stringing", "cable_stringing_episode_0002", "#2B6CB0", (5.0, 15.0, 27.0, 36.0)),
+    ("Whiteboard Drawing", "whiteboard_checkmark_episode_0008", "#2E8B57", (0.0, 7.0, 11.0, 14.0)),
 ]
 
 D3_INDEX = 2
