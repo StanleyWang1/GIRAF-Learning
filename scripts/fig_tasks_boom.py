@@ -1,0 +1,167 @@
+"""Build the task overview figure: four wrist-camera frames per task next to boom extension d3 over time.
+
+Run with: uv run --with matplotlib python scripts/fig_tasks_boom.py
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import cv2
+import matplotlib
+import numpy as np
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+from matplotlib.patheffects import withStroke
+from matplotlib.ticker import FormatStrFormatter, MaxNLocator, MultipleLocator
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "notes" / "figures" / "fig5_tasks_boom"
+
+# (title, episode folder, task color, frame timestamps in seconds since episode start)
+TASKS = [
+    ("Ring over peg", "ring_over_peg_episode_0001", "#C0392B", (0.0, 8.0, 14.0, 24.0)),
+    ("Cable stringing", "cable_stringing_episode_0002", "#2B6CB0", (5.0, 15.0, 27.0, 36.0)),
+    ("Whiteboard drawing", "whiteboard_checkmark_episode_0008", "#2E8B57", (0.0, 7.0, 11.0, 14.0)),
+]
+
+D3_INDEX = 2
+FIG_W = 7.16  # IEEE two-column text width in inches
+FRAME_H = 0.78
+FRAME_W = FRAME_H * 4 / 3
+FRAME_GAP = 0.05
+TITLE_H = 0.17
+XTICK_H = 0.26
+MARGIN_T = 0.06
+MARGIN_B = 0.07
+MARGIN_L = 0.02
+PLOT_X0 = MARGIN_L + 4 * FRAME_W + 3 * FRAME_GAP + 0.52
+PLOT_X1 = FIG_W - 0.06
+INK = "#222222"
+MUTED = "#6B6B6B"
+GRID = "#DDDDDD"
+ARIAL = Path.home() / ".local" / "share" / "fonts" / "arial.ttf"
+
+if ARIAL.exists():
+    font_manager.fontManager.addfont(str(ARIAL))
+
+plt.rcParams.update({
+    "font.family": "Arial",
+    "mathtext.fontset": "custom",
+    "mathtext.rm": "Arial",
+    "mathtext.it": "Arial",
+    "mathtext.bf": "Arial",
+    "font.size": 8,
+    "axes.labelsize": 8,
+    "xtick.labelsize": 7,
+    "ytick.labelsize": 7,
+    "axes.edgecolor": MUTED,
+    "axes.linewidth": 0.6,
+    "xtick.color": MUTED,
+    "ytick.color": MUTED,
+    "axes.labelcolor": INK,
+    "pdf.fonttype": 42,
+})
+
+
+def load_episode(folder: Path):
+    """Return control times, d3 trace, policy-frame times and video frame offset."""
+    rows = [json.loads(line) for line in (folder / "data.jsonl").open()]
+    t0 = rows[0]["monotonic_ns"]
+    control = [r for r in rows if r["event"] == "control"]
+    t = np.array([(r["monotonic_ns"] - t0) / 1e9 for r in control])
+    d3 = np.array([r["joint_position"][D3_INDEX] for r in control])
+    frame_t = np.array([(r["monotonic_ns"] - t0) / 1e9 for r in rows if r["event"] == "policy"])
+    cap = cv2.VideoCapture(str(folder / "camera.mp4"))
+    offset = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) - len(frame_t)
+    return t, d3, frame_t, offset, cap
+
+
+def grab_frame(cap, frame_t, offset, when):
+    """Read the video frame whose policy timestamp is closest to `when`."""
+    idx = int(np.argmin(np.abs(frame_t - when))) + offset
+    cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+    ok, frame = cap.read()
+    if not ok:
+        raise RuntimeError(f"could not read frame {idx}")
+    return frame[:, :, ::-1], frame_t[idx - offset]
+
+
+def bold(color, width=0.5):
+    """Path effect that emboldens Arial Regular, the only Arial face installed."""
+    return [withStroke(linewidth=width, foreground=color)]
+
+
+def badge(ax, x, y, number, color, size=6.5, coords="axes"):
+    """Draw a numbered circular badge in the task color."""
+    ax.text(
+        x, y, str(number), transform=ax.transAxes if coords == "axes" else ax.transData,
+        ha="center", va="center", fontsize=size, color="white", zorder=10, path_effects=bold("white", 0.4),
+        bbox=dict(boxstyle="circle,pad=0.3", facecolor=color, edgecolor="white", linewidth=0.8),
+    )
+
+
+def add_frames(fig, y0, task):
+    """Place the four framed screenshots for one task row; return frame times."""
+    title, folder, color, times = task
+    t, d3, frame_t, offset, cap = load_episode(ROOT / "data" / folder)
+    fig.text(MARGIN_L / FIG_W, (y0 + FRAME_H + 0.05) / fig.get_figheight(), title,
+             fontsize=9.5, color=color, va="bottom", ha="left", path_effects=bold(color))
+    actual = []
+    for k, when in enumerate(times):
+        img, t_k = grab_frame(cap, frame_t, offset, when)
+        actual.append(t_k)
+        x = MARGIN_L + k * (FRAME_W + FRAME_GAP)
+        ax = fig.add_axes([x / FIG_W, y0 / fig.get_figheight(), FRAME_W / FIG_W, FRAME_H / fig.get_figheight()])
+        ax.imshow(img, interpolation="lanczos")
+        ax.set_xticks([]); ax.set_yticks([])
+        for sp in ax.spines.values():
+            sp.set_edgecolor(color); sp.set_linewidth(1.6)
+        badge(ax, 0.1, 0.86, k + 1, color)
+    return t, d3, np.array(actual), color
+
+
+def add_plot(fig, y0, t, d3, marks, color, label_x):
+    """Draw d3 over time with numbered markers at the screenshot times."""
+    ax = fig.add_axes([PLOT_X0 / FIG_W, y0 / fig.get_figheight(), (PLOT_X1 - PLOT_X0) / FIG_W, FRAME_H / fig.get_figheight()])
+    lo, hi = d3.min(), d3.max()
+    pad = 0.12 * (hi - lo)
+    ax.fill_between(t, lo - pad, d3, color=color, alpha=0.10, linewidth=0)
+    ax.plot(t, d3, color=color, linewidth=1.4, solid_capstyle="round")
+    ax.set_xlim(0, t[-1])
+    ax.set_ylim(lo - pad, hi + pad)
+    ax.xaxis.set_major_locator(MultipleLocator(10 if t[-1] > 30 else 5))
+    ax.yaxis.set_major_locator(MaxNLocator(5, steps=[1, 2, 5]))
+    ax.yaxis.set_major_formatter(FormatStrFormatter("%.2f"))
+    ax.grid(axis="y", color=GRID, linewidth=0.5)
+    ax.set_axisbelow(True)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.tick_params(length=2.5, width=0.6, pad=2)
+    ax.set_ylabel(r"$d_3$ (m)", labelpad=3)
+    if label_x:
+        ax.set_xlabel("Time (s)", labelpad=1.5)
+    for k, tm in enumerate(marks):
+        badge(ax, tm, np.interp(tm, t, d3), k + 1, color, coords="data")
+
+
+def main():
+    """Render the figure to PDF and PNG."""
+    row_h = TITLE_H + FRAME_H + XTICK_H
+    fig_h = len(TASKS) * row_h + MARGIN_T + MARGIN_B
+    fig = plt.figure(figsize=(FIG_W, fig_h))
+    for i, task in enumerate(TASKS):
+        y0 = fig_h - MARGIN_T - (i + 1) * row_h + XTICK_H
+        t, d3, marks, color = add_frames(fig, y0, task)
+        add_plot(fig, y0, t, d3, marks, color, label_x=True)
+        print(f"{task[0]}: frames at t = {np.round(marks, 2).tolist()} s, d3 range {d3.min():.3f}-{d3.max():.3f} m")
+    fig.savefig(OUT.with_suffix(".pdf"))
+    fig.savefig(OUT.with_suffix(".png"), dpi=300)
+    print("wrote", OUT.with_suffix(".pdf"), OUT.with_suffix(".png"))
+
+
+if __name__ == "__main__":
+    main()
