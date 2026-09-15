@@ -29,9 +29,9 @@ LABEL_FRACS = (0.480, 0.694, 0.906)
 TRIALS = 20
 TRAIN_STANDOFF = 0  # index of the only standoff used for demonstrations
 TASKS = list(TASK_COLORS)  # Ring Over Peg, Cable Stringing, Whiteboard Drawing
-AVG_LABEL = "Cross-task average"
+AVG_LABEL = "Cross-Task Average"
 AVG_COLOR = "#4A4A4A"
-TRAIN_LABEL = "Training data"
+TRAIN_LABEL = "Training Data"
 
 # Successes out of TRIALS per standoff, in TASKS order. None marks an unevaluated cell.
 POLICIES = {
