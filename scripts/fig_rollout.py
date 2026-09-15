@@ -29,7 +29,7 @@ LABEL_FRACS = (0.480, 0.694, 0.906)
 TRIALS = 20
 TRAIN_STANDOFF = 0  # index of the only standoff used for demonstrations
 TASKS = list(TASK_COLORS)  # Ring Over Peg, Cable Stringing, Whiteboard Drawing
-AVG_LABEL = "Average"
+AVG_LABEL = "Cross-task average"
 AVG_COLOR = "#4A4A4A"
 TRAIN_LABEL = "Training data"
 
