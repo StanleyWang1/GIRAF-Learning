@@ -41,12 +41,13 @@ POLICIES = {
 
 FIG_W = 3.5  # IEEE single-column width in inches
 PNG_WIDTH_PX = 1000
+PDF_RASTER_DPI = 600  # embedded illustration is resampled at this dpi; vectors are unaffected
 MARGIN_L, MARGIN_R = 0.92, 0.02
 PLOT_W = FIG_W - MARGIN_L - MARGIN_R
 BOOM_H = FIG_W * 708 / 2000  # illustration spans the full figure width at its native aspect
 GROUP_X = [f * FIG_W for f in LABEL_FRACS]  # bar group centers in inches, under the length labels
 BOOM_GAP = 0.22  # room for the training-length label above the dashed box
-BOOM_OVERLAP = 0.28  # the illustration's transparent lower band slides behind the plots to save height
+BOOM_OVERLAP = 0.20  # the illustration's transparent lower band slides behind the plots to save height
 ROW_H = 0.82
 ROW_GAP = 0.18
 LEGEND_H = 0.22
@@ -77,7 +78,7 @@ def add_boom(fig, y0):
     ax.set_ylim(0, 1)
     ax.axis("off")
     if BOOM_IMAGE.exists():
-        ax.imshow(plt.imread(BOOM_IMAGE), extent=(0, FIG_W, 0, 1), aspect="auto")
+        ax.imshow(plt.imread(BOOM_IMAGE), extent=(0, FIG_W, 0, 1), aspect="auto", interpolation="lanczos")
         return
     ax.add_patch(Rectangle((0.02, 0.05), FIG_W - 0.04, 0.9, facecolor="none", edgecolor=MUTED,
                            linestyle=(0, (4, 3)), linewidth=0.7))
@@ -175,7 +176,7 @@ def main():
         add_bars(fig, y, name, counts)
     add_training_box(fig, y, box_top)
     add_legend(fig, MARGIN_B)
-    fig.savefig(OUT.with_suffix(".pdf"))
+    fig.savefig(OUT.with_suffix(".pdf"), dpi=PDF_RASTER_DPI)
     fig.savefig(OUT.with_suffix(".png"), dpi=PNG_WIDTH_PX / FIG_W)
     print("wrote", OUT.with_suffix(".pdf"), OUT.with_suffix(".png"))
 
