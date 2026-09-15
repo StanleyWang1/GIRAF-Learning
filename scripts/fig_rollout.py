@@ -14,6 +14,7 @@ import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Rectangle
 
 from fig_style import GRID, INK, MUTED, TASK_COLORS, apply, bold  # noqa: E402
@@ -23,11 +24,11 @@ OUT = ROOT / "notes" / "figures" / "fig_rollout"
 BOOM_IMAGE = ROOT / "notes" / "figures" / "boom_standoffs.png"  # TODO: illustration not made yet
 
 TRIALS = 20
-STANDOFFS = ["1 m", "1.5 m", "2 m"]
 TRAIN_STANDOFF = 0  # index of the only standoff used for demonstrations
 TASKS = list(TASK_COLORS)  # Ring Over Peg, Cable Stringing, Whiteboard Drawing
 AVG_LABEL = "Average"
 AVG_COLOR = "#4A4A4A"
+TRAIN_LABEL = "Training length"
 
 # Successes out of TRIALS per standoff, in TASKS order. None marks an unevaluated cell.
 POLICIES = {
@@ -36,24 +37,22 @@ POLICIES = {
 }
 
 FIG_W = 3.5  # IEEE single-column width in inches
-MARGIN_L, MARGIN_R = 0.42, 0.06
+MARGIN_L, MARGIN_R = 0.62, 0.06
 PLOT_W = FIG_W - MARGIN_L - MARGIN_R
 BOOM_H = 1.0
-HEADER_H = 0.24
+BOOM_GAP = 0.1  # boom illustration carries the length labels, so no header row
 TITLE_H = 0.17
 ROW_H = 0.82
 ROW_GAP = 0.08
 LEGEND_H = 0.22
 LEGEND_GAP = 0.08
 MARGIN_T, MARGIN_B = 0.04, 0.04
-BAR_W = 0.18
-BAR_GAP = 0.025
+BAR_W = 0.22
+BAR_GAP = 0.03
 TRAIN_EDGE = "#6E4B9E"
-TRAIN_HATCH = "#DDD3EE"
 NO_DATA = "#E6E6E6"
 
 apply()
-plt.rcParams["hatch.linewidth"] = 0.4
 
 
 def ax_at(fig, y0, h, x0=MARGIN_L, w=PLOT_W):
@@ -75,26 +74,14 @@ def add_boom(fig, y0):
                            linestyle=(0, (4, 3)), linewidth=0.7))
 
 
-def add_header(fig, y0):
-    """Standoff labels above the bar rows."""
-    ax = ax_at(fig, y0, HEADER_H)
-    ax.set_xlim(0, 3)
-    ax.set_ylim(0, 1)
-    ax.axis("off")
-    for i, label in enumerate(STANDOFFS):
-        ax.text(i + 0.5, 0.5, label, ha="center", va="center", fontsize=8, color=INK, path_effects=bold(INK))
-
-
 def add_bars(fig, y0, name, counts):
     """One policy row: task bars plus their average per standoff, greyed box where no data exists."""
-    fig.text(MARGIN_L / FIG_W, (y0 + ROW_H + 0.04) / fig.get_figheight(), name,
+    fig.text(0.03 / FIG_W, (y0 + ROW_H + 0.04) / fig.get_figheight(), name,
              fontsize=8.5, color=INK, va="bottom", ha="left", path_effects=bold(INK))
     ax = ax_at(fig, y0, ROW_H)
     ax.set_xlim(0, 3)
     ax.set_ylim(0, 115)  # headroom for value labels above 100 % bars
-    frame = dict(xy=(TRAIN_STANDOFF + 0.03, 0), width=0.94, height=115, facecolor="none", clip_on=False)
-    ax.add_patch(Rectangle(**frame, edgecolor=TRAIN_HATCH, linewidth=0, hatch="xx", zorder=0))
-    ax.add_patch(Rectangle(**frame, edgecolor=TRAIN_EDGE, linewidth=1.0, zorder=3))
+
     ax.set_yticks([0, 50, 100])
     ax.set_yticklabels(["0", "50", "100 %"])
     ax.set_xticks([])
@@ -107,42 +94,62 @@ def add_bars(fig, y0, name, counts):
     for label in ax.get_yticklabels():
         label.set_color(INK)
         label.set_path_effects(bold(INK, 0.4))
-    series = len(TASKS) + 1
-    offsets = (np.arange(series) - (series - 1) / 2) * (BAR_W + BAR_GAP)
+    offsets = (np.arange(len(TASKS)) - 1) * (BAR_W + BAR_GAP)
+    avg_x, avg_y = [], []
     for i, cell in enumerate(counts):
         center = i + 0.5
         if cell is None:
             ax.add_patch(Rectangle((center - 0.45, 0), 0.9, 115, facecolor=NO_DATA, edgecolor="none", zorder=1))
             continue
-        rates = [100 * n / TRIALS for n in cell] + [100 * sum(cell) / (TRIALS * len(cell))]
-        colors = [TASK_COLORS[task] for task in TASKS] + [AVG_COLOR]
-        for rate, color, dx in zip(rates, colors, offsets):
+        for task, n, dx in zip(TASKS, cell, offsets):
+            rate = 100 * n / TRIALS
+            color = TASK_COLORS[task]
             ax.bar(center + dx, rate, BAR_W, color=color, linewidth=0, zorder=2)
             ax.text(center + dx, rate + 3, f"{rate:.0f}", ha="center", va="bottom", fontsize=6, color=color,
-                    path_effects=bold(color, 0.3))
+                    path_effects=[*bold("white", 1.6), *bold(color, 0.3)], zorder=5)
+        avg_x.append(center)
+        avg_y.append(100 * sum(cell) / (TRIALS * len(cell)))
+    ax.plot(avg_x, avg_y, color=AVG_COLOR, linewidth=1.0, marker="D", markersize=5,
+            markeredgecolor="white", markeredgewidth=0.8, zorder=4, clip_on=False)
+
+
+def add_training_box(fig, y_bottom, y_top):
+    """Dashed box around both 1 m groups, labeled in its top-left corner."""
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, FIG_W)
+    ax.set_ylim(0, fig.get_figheight())
+    ax.axis("off")
+    x0 = MARGIN_L + (TRAIN_STANDOFF + 0.03) * PLOT_W / 3
+    w = 0.94 * PLOT_W / 3
+    ax.add_patch(Rectangle((x0, y_bottom), w, y_top - y_bottom, facecolor="none", edgecolor=TRAIN_EDGE,
+                           linewidth=0.9, linestyle=(0, (4, 2.5)), zorder=5))
+    ax.text(x0 + 0.04, y_top - 0.03, TRAIN_LABEL, ha="left", va="top", fontsize=6.5, color=TRAIN_EDGE,
+            path_effects=bold(TRAIN_EDGE, 0.3), zorder=6)
 
 
 def add_legend(fig, y0):
     """Task color legend centered under the bar rows."""
-    ax = ax_at(fig, y0, LEGEND_H)
+    ax = ax_at(fig, y0, LEGEND_H, x0=0.05, w=FIG_W - 0.1)
     ax.axis("off")
     handles = [Patch(facecolor=c, edgecolor="none", label=t) for t, c in TASK_COLORS.items()]
-    handles.append(Patch(facecolor=AVG_COLOR, edgecolor="none", label=AVG_LABEL))
+    handles.append(Line2D([], [], color=AVG_COLOR, linewidth=1.0, marker="D", markersize=4.5,
+                          markeredgecolor="white", markeredgewidth=0.8, label=AVG_LABEL))
     ax.legend(handles=handles, loc="center", ncol=4, frameon=False, fontsize=6.5,
               handlelength=0.9, handleheight=0.9, columnspacing=0.9, handletextpad=0.4)
 
 
 def main():
     """Render the figure to PDF and PNG."""
-    fig_h = MARGIN_B + LEGEND_H + LEGEND_GAP + 2 * (TITLE_H + ROW_H) + ROW_GAP + HEADER_H + BOOM_H + MARGIN_T
+    fig_h = MARGIN_B + LEGEND_H + LEGEND_GAP + 2 * (TITLE_H + ROW_H) + ROW_GAP + BOOM_GAP + BOOM_H + MARGIN_T
     fig = plt.figure(figsize=(FIG_W, fig_h))
     y = fig_h - MARGIN_T - BOOM_H
     add_boom(fig, y)
-    y -= HEADER_H
-    add_header(fig, y)
+    y -= BOOM_GAP
+    box_top = y
     for k, (name, counts) in enumerate(POLICIES.items()):
         y -= TITLE_H + ROW_H + (ROW_GAP if k else 0)
         add_bars(fig, y, name, counts)
+    add_training_box(fig, y, box_top)
     add_legend(fig, MARGIN_B)
     fig.savefig(OUT.with_suffix(".pdf"))
     fig.savefig(OUT.with_suffix(".png"), dpi=300)
