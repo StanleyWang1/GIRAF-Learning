@@ -16,18 +16,19 @@ import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib import font_manager, transforms
-from matplotlib.patheffects import withStroke
+from matplotlib import transforms
 from matplotlib.ticker import FormatStrFormatter, MaxNLocator, MultipleLocator
+
+from fig_style import GRID, INK, TASK_COLORS, apply, bold  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "notes" / "figures" / "fig5_tasks_boom"
 
 # (title, episode folder, task color, frame timestamps in seconds since episode start)
 TASKS = [
-    ("Ring Over Peg", "ring_over_peg_episode_0001", "#C0392B", (0.0, 8.0, 14.0, 24.0)),
-    ("Cable Stringing", "cable_stringing_episode_0002", "#2B6CB0", (5.0, 15.0, 27.0, 36.0)),
-    ("Whiteboard Drawing", "whiteboard_checkmark_episode_0008", "#2E8B57", (0.0, 7.0, 11.0, 14.0)),
+    ("Ring Over Peg", "ring_over_peg_episode_0001", TASK_COLORS["Ring Over Peg"], (0.0, 8.0, 14.0, 24.0)),
+    ("Cable Stringing", "cable_stringing_episode_0002", TASK_COLORS["Cable Stringing"], (5.0, 15.0, 27.0, 36.0)),
+    ("Whiteboard Drawing", "whiteboard_checkmark_episode_0008", TASK_COLORS["Whiteboard Drawing"], (0.0, 7.0, 11.0, 14.0)),
 ]
 
 D3_INDEX = 2
@@ -43,31 +44,8 @@ MARGIN_B = 0.03
 MARGIN_L = 0.02
 PLOT_X0 = MARGIN_L + 4 * FRAME_W + 3 * FRAME_GAP + 0.44
 PLOT_X1 = FIG_W - 0.05
-INK = "#222222"
-MUTED = "#6B6B6B"
-GRID = "#DDDDDD"
-ARIAL = Path.home() / ".local" / "share" / "fonts" / "arial.ttf"
 
-if ARIAL.exists():
-    font_manager.fontManager.addfont(str(ARIAL))
-
-plt.rcParams.update({
-    "font.family": "Arial",
-    "mathtext.fontset": "custom",
-    "mathtext.rm": "Arial",
-    "mathtext.it": "Arial",
-    "mathtext.bf": "Arial",
-    "font.size": 8,
-    "axes.labelsize": 8,
-    "xtick.labelsize": 7,
-    "ytick.labelsize": 7,
-    "axes.edgecolor": MUTED,
-    "axes.linewidth": 0.6,
-    "xtick.color": MUTED,
-    "ytick.color": MUTED,
-    "axes.labelcolor": INK,
-    "pdf.fonttype": 42,
-})
+apply()
 
 
 def load_episode(folder: Path):
@@ -91,15 +69,6 @@ def grab_frame(cap, frame_t, offset, when):
     if not ok:
         raise RuntimeError(f"could not read frame {idx}")
     return frame[:, :, ::-1], frame_t[idx - offset]
-
-
-def bold(color, width=0.5):
-    """Path effect that emboldens Arial Regular, the only Arial face installed."""
-    return [withStroke(linewidth=width, foreground=color)]
-
-
-BADGE_SIZE = 8.5
-BADGE_SIDE = BADGE_SIZE * 1.55  # square side in points
 
 
 def badge(ax, x, y, number, color, size=BADGE_SIZE, coords="axes", shift_pt=(0.0, 0.0)):
