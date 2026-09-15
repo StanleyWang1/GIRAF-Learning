@@ -1,7 +1,7 @@
 """Build the task overview figure: four wrist-camera frames per task next to boom extension d3 over time.
 
 Run with: uv run --with matplotlib python scripts/fig_tasks_boom.py [--shared]
-The --shared flag puts all tasks on one d3 and time axis and writes a separate *_shared file.
+The --shared flag puts all tasks on one d3 axis and writes a separate *_shared file.
 """
 
 from __future__ import annotations
@@ -35,8 +35,7 @@ FIG_W = 7.16  # IEEE two-column text width in inches
 FRAME_H = 0.78
 FRAME_W = FRAME_H * 4 / 3
 FRAME_GAP = 0.04
-ROW_GAP = 0.19  # shared strip: next row title on the left, tick labels on the right
-ROW_GAP_BARE = 0.16  # row gap when tick labels are hidden
+ROW_GAP = 0.25  # shared strip: next row title on the left, tick labels on the right
 XTICK_H = 0.13  # tick labels under the last row
 XLABEL_H = 0.11  # extra room for the single "Time (s)" label under the last row
 MARGIN_T = 0.04
@@ -122,7 +121,7 @@ def add_frames(fig, y0, task, episode):
     """Place the four framed screenshots for one task row; return frame times."""
     title, folder, color, times = task
     t, d3, frame_t, offset, cap = episode
-    fig.text(MARGIN_L / FIG_W, (y0 + FRAME_H + 0.035) / fig.get_figheight(), title,
+    fig.text(MARGIN_L / FIG_W, (y0 + FRAME_H + 0.045) / fig.get_figheight(), title,
              fontsize=9.5, color=color, va="bottom", ha="left", path_effects=bold(color))
     actual = []
     for k, when in enumerate(times):
@@ -154,16 +153,16 @@ def stagger(ax, marks, values):
     return offsets
 
 
-def add_plot(fig, y0, t, d3, marks, color, label_x, ylim, xmax, hide_xticks):
+def add_plot(fig, y0, t, d3, marks, color, label_x, ylim):
     """Draw d3 over time with numbered markers at the screenshot times."""
     ax = fig.add_axes([PLOT_X0 / FIG_W, y0 / fig.get_figheight(), (PLOT_X1 - PLOT_X0) / FIG_W, FRAME_H / fig.get_figheight()])
     lo, hi = ylim
     pad = 0.12 * (hi - lo)
     ax.fill_between(t, lo - pad, d3, color=color, alpha=0.10, linewidth=0)
     ax.plot(t, d3, color=color, linewidth=1.4, solid_capstyle="round")
-    ax.set_xlim(0, xmax)
+    ax.set_xlim(0, t[-1])
     ax.set_ylim(lo - pad, hi + pad)
-    ax.xaxis.set_major_locator(MultipleLocator(10 if xmax > 30 else 5))
+    ax.xaxis.set_major_locator(MultipleLocator(10 if t[-1] > 30 else 5))
     ax.yaxis.set_major_locator(MaxNLocator(5, steps=[1, 2, 5]))
     ax.yaxis.set_major_formatter(FormatStrFormatter("%.2f"))
     ax.grid(axis="y", color=GRID, linewidth=0.5)
@@ -174,15 +173,13 @@ def add_plot(fig, y0, t, d3, marks, color, label_x, ylim, xmax, hide_xticks):
     ax.set_ylabel(r"$d_3$ (m)", labelpad=3, path_effects=bold(INK))
     if label_x:
         ax.set_xlabel("Time (s)", labelpad=1.5, path_effects=bold(INK))
-    if hide_xticks:
-        ax.tick_params(axis="x", labelbottom=False)
     ax.figure.canvas.draw()
     for label in ax.get_xticklabels() + ax.get_yticklabels():
         label.set_color(INK)
         label.set_path_effects(bold(INK, 0.4))
     values = np.interp(marks, t, d3)
     for k, (tm, val, (_, dy)) in enumerate(zip(marks, values, stagger(ax, marks, values))):
-        dx = 5.0 if tm < 0.03 * xmax else 0.0
+        dx = 5.0 if tm < 0.03 * t[-1] else 0.0
         badge(ax, tm, val, k + 1, color, coords="data", shift_pt=(dx, dy))
 
 
@@ -195,9 +192,7 @@ def main():
 
     episodes = [load_episode(ROOT / "data" / task[1]) for task in TASKS]
     all_d3 = np.concatenate([ep[1] for ep in episodes])
-    t_max = max(ep[0][-1] for ep in episodes)
-    gap = ROW_GAP_BARE if shared else ROW_GAP
-    row_h = FRAME_H + gap
+    row_h = FRAME_H + ROW_GAP
     fig_h = len(TASKS) * row_h + XTICK_H + XLABEL_H + MARGIN_T + MARGIN_B
     fig = plt.figure(figsize=(FIG_W, fig_h))
     for i, (task, episode) in enumerate(zip(TASKS, episodes)):
@@ -205,8 +200,7 @@ def main():
         y0 = MARGIN_B + XLABEL_H + XTICK_H + (len(TASKS) - 1 - i) * row_h
         t, d3, marks, color = add_frames(fig, y0, task, episode)
         ylim = (all_d3.min(), all_d3.max()) if shared else (d3.min(), d3.max())
-        add_plot(fig, y0, t, d3, marks, color, label_x=last, ylim=ylim,
-                 xmax=t_max if shared else t[-1], hide_xticks=shared and not last)
+        add_plot(fig, y0, t, d3, marks, color, label_x=last, ylim=ylim)
         print(f"{task[0]}: frames at t = {np.round(marks, 2).tolist()} s, d3 range {d3.min():.3f}-{d3.max():.3f} m")
     fig.savefig(out.with_suffix(".pdf"))
     fig.savefig(out.with_suffix(".png"), dpi=300)
