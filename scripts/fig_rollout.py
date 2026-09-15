@@ -22,14 +22,16 @@ from fig_style import GRID, INK, MUTED, TASK_COLORS, apply, bold  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "notes" / "figures" / "fig_rollout"
-BOOM_IMAGE = ROOT / "notes" / "figures" / "boom_standoffs.png"  # TODO: illustration not made yet
+BOOM_IMAGE = ROOT / "notes" / "figures" / "SUCCESS FIG.png"
+# Horizontal centers of the "1.0 m", "1.5 m", "2.0 m" labels as fractions of the image width, measured from pixels.
+LABEL_FRACS = (0.480, 0.694, 0.906)
 
 TRIALS = 20
 TRAIN_STANDOFF = 0  # index of the only standoff used for demonstrations
 TASKS = list(TASK_COLORS)  # Ring Over Peg, Cable Stringing, Whiteboard Drawing
 AVG_LABEL = "Average"
 AVG_COLOR = "#4A4A4A"
-TRAIN_LABEL = "Training data length"
+TRAIN_LABEL = "Training data"
 
 # Successes out of TRIALS per standoff, in TASKS order. None marks an unevaluated cell.
 POLICIES = {
@@ -39,17 +41,20 @@ POLICIES = {
 
 FIG_W = 3.5  # IEEE single-column width in inches
 PNG_WIDTH_PX = 1000
-MARGIN_L, MARGIN_R = 0.92, 0.06
+MARGIN_L, MARGIN_R = 0.92, 0.02
 PLOT_W = FIG_W - MARGIN_L - MARGIN_R
-BOOM_H = 1.0
+BOOM_H = FIG_W * 708 / 2000  # illustration spans the full figure width at its native aspect
+GROUP_X = [f * FIG_W for f in LABEL_FRACS]  # bar group centers in inches, under the length labels
 BOOM_GAP = 0.22  # room for the training-length label above the dashed box
+BOOM_OVERLAP = 0.28  # the illustration's transparent lower band slides behind the plots to save height
 ROW_H = 0.82
 ROW_GAP = 0.18
 LEGEND_H = 0.22
 LEGEND_GAP = 0.08
 MARGIN_T, MARGIN_B = 0.04, 0.04
-BAR_W = 0.22
-BAR_GAP = 0.03
+BAR_W = 0.18
+BAR_GAP = 0.025
+GROUP_W = 3 * BAR_W + 2 * BAR_GAP
 DIAMOND_PT = 5
 LABEL_PT = 6
 TRAIN_EDGE = "#6E4B9E"
@@ -66,14 +71,15 @@ def ax_at(fig, y0, h, x0=MARGIN_L, w=PLOT_W):
 
 def add_boom(fig, y0):
     """Boom illustration row: the real image if present, otherwise a labeled placeholder."""
-    ax = ax_at(fig, y0, BOOM_H)
-    ax.set_xlim(0, 3)
+    ax = ax_at(fig, y0, BOOM_H, x0=0, w=FIG_W)
+    ax.set_zorder(-1)  # behind the bar axes, which are transparent
+    ax.set_xlim(0, FIG_W)
     ax.set_ylim(0, 1)
     ax.axis("off")
     if BOOM_IMAGE.exists():
-        ax.imshow(plt.imread(BOOM_IMAGE), extent=(0, 3, 0, 1), aspect="auto")
+        ax.imshow(plt.imread(BOOM_IMAGE), extent=(0, FIG_W, 0, 1), aspect="auto")
         return
-    ax.add_patch(Rectangle((0.02, 0.05), 2.96, 0.9, facecolor="none", edgecolor=MUTED,
+    ax.add_patch(Rectangle((0.02, 0.05), FIG_W - 0.04, 0.9, facecolor="none", edgecolor=MUTED,
                            linestyle=(0, (4, 3)), linewidth=0.7))
 
 
@@ -93,7 +99,8 @@ def add_bars(fig, y0, name, counts):
     fig.text(0.03 / FIG_W, (y0 + ROW_H / 2) / fig.get_figheight(), name,
              fontsize=8.5, color=INK, va="center", ha="left", path_effects=bold(INK))
     ax = ax_at(fig, y0, ROW_H)
-    ax.set_xlim(0, 3)
+    ax.patch.set_alpha(0)
+    ax.set_xlim(MARGIN_L, FIG_W - MARGIN_R)  # x in figure inches so groups sit under the image labels
     ax.set_ylim(0, 115)  # headroom for value labels above 100 % bars
 
     ax.set_yticks([0, 50, 100])
@@ -110,10 +117,10 @@ def add_bars(fig, y0, name, counts):
         label.set_path_effects(bold(INK, 0.4))
     offsets = (np.arange(len(TASKS)) - 1) * (BAR_W + BAR_GAP)
     avg_x, avg_y = [], []
-    for i, cell in enumerate(counts):
-        center = i + 0.5
+    for center, cell in zip(GROUP_X, counts):
         if cell is None:
-            ax.add_patch(Rectangle((center - 0.45, 0), 0.9, 115, facecolor=NO_DATA, edgecolor="none", zorder=1))
+            ax.add_patch(Rectangle((center - GROUP_W / 2 - 0.04, 0), GROUP_W + 0.08, 115,
+                                   facecolor=NO_DATA, edgecolor="none", zorder=1))
             continue
         avg = 100 * sum(cell) / (TRIALS * len(cell))
         for task, n, dx in zip(TASKS, cell, offsets):
@@ -136,8 +143,8 @@ def add_training_box(fig, y_bottom, y_top):
     ax.set_xlim(0, FIG_W)
     ax.set_ylim(0, fig.get_figheight())
     ax.axis("off")
-    x0 = MARGIN_L + (TRAIN_STANDOFF + 0.03) * PLOT_W / 3
-    w = 0.94 * PLOT_W / 3
+    w = GROUP_W + 0.1
+    x0 = GROUP_X[TRAIN_STANDOFF] - w / 2
     ax.add_patch(Rectangle((x0, y_bottom), w, y_top - y_bottom, facecolor="none", edgecolor=TRAIN_EDGE,
                            linewidth=0.9, linestyle=(0, (4, 2.5)), zorder=5))
     ax.text(x0, y_top + 0.03, TRAIN_LABEL, ha="left", va="bottom", fontsize=6.5, color=TRAIN_EDGE,
@@ -157,11 +164,11 @@ def add_legend(fig, y0):
 
 def main():
     """Render the figure to PDF and PNG."""
-    fig_h = MARGIN_B + LEGEND_H + LEGEND_GAP + 2 * ROW_H + ROW_GAP + BOOM_GAP + BOOM_H + MARGIN_T
+    fig_h = MARGIN_B + LEGEND_H + LEGEND_GAP + 2 * ROW_H + ROW_GAP + BOOM_GAP + BOOM_H - BOOM_OVERLAP + MARGIN_T
     fig = plt.figure(figsize=(FIG_W, fig_h))
     y = fig_h - MARGIN_T - BOOM_H
     add_boom(fig, y)
-    y -= BOOM_GAP
+    y += BOOM_OVERLAP - BOOM_GAP
     box_top = y + 0.04  # box stands just proud of the first row's headroom
     for k, (name, counts) in enumerate(POLICIES.items()):
         y -= ROW_H + (ROW_GAP if k else 0)
