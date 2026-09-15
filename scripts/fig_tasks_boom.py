@@ -33,6 +33,7 @@ TASKS = [
 
 D3_INDEX = 2
 FIG_W = 7.16  # IEEE two-column text width in inches
+PNG_WIDTH_PX = 2000
 FRAME_H = 0.78
 FRAME_W = FRAME_H * 4 / 3
 FRAME_GAP = 0.04
@@ -69,6 +70,10 @@ def grab_frame(cap, frame_t, offset, when):
     if not ok:
         raise RuntimeError(f"could not read frame {idx}")
     return frame[:, :, ::-1], frame_t[idx - offset]
+
+
+BADGE_SIZE = 8.5
+BADGE_SIDE = BADGE_SIZE * 1.55  # square side in points
 
 
 def badge(ax, x, y, number, color, size=BADGE_SIZE, coords="axes", shift_pt=(0.0, 0.0)):
@@ -172,7 +177,7 @@ def main():
         add_plot(fig, y0, t, d3, marks, color, label_x=last, ylim=ylim)
         print(f"{task[0]}: frames at t = {np.round(marks, 2).tolist()} s, d3 range {d3.min():.3f}-{d3.max():.3f} m")
     fig.savefig(out.with_suffix(".pdf"))
-    fig.savefig(out.with_suffix(".png"), dpi=300)
+    fig.savefig(out.with_suffix(".png"), dpi=PNG_WIDTH_PX / FIG_W)
     print("wrote", out.with_suffix(".pdf"), out.with_suffix(".png"))
 
 
