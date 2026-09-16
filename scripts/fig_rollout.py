@@ -37,7 +37,7 @@ TRAIN_LABEL = "Training Data"
 
 # Successes out of TRIALS per standoff, in TASKS order. None marks an unevaluated cell.
 POLICIES = {
-    "DP-Full": [[19, 20, 20], [0, 1, 0], None],
+    "DP-Full": [[19, 20, 20], [0, 2, 0], None],
     "DP-Angles": [[19, 18, 19], [17, 11, 16], [14, 17, 13]],
 }
 
