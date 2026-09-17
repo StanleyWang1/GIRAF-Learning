@@ -1,12 +1,14 @@
 """Build the rollout figure: boom standoffs on top, success rates of DP-Full and DP-Angles below.
 
-Run with: uv run --with matplotlib python scripts/fig_rollout.py
-Success counts are Table II of the paper (20 trials per cell). The boom row is a
-placeholder until the boom illustration exists; drop it in via BOOM_IMAGE.
+Run with: uv run --with matplotlib python scripts/fig_rollout.py [--divider]
+Success counts are Table II of the paper (20 trials per cell). The boom illustration is BOOM_IMAGE.
+The --divider flag replaces the dashed training box with a solid line separating training from
+unseen distances and writes a separate *_divider file.
 """
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 import matplotlib
@@ -34,6 +36,7 @@ TASKS = list(TASK_COLORS)  # Ring Over Peg, Cable Stringing, Whiteboard Drawing
 AVG_LABEL = "Cross-Task Average"
 AVG_COLOR = "#4A4A4A"
 TRAIN_LABEL = "Training Data"
+DIVIDER_LABELS = ("Training Distance", "Unseen Distance")
 
 # Successes out of TRIALS per standoff, in TASKS order. None marks an unevaluated cell.
 POLICIES = {
@@ -157,6 +160,19 @@ def add_training_box(fig, y_bottom, y_top):
             path_effects=bold(TRAIN_EDGE, 0.3), zorder=6)
 
 
+def add_divider(fig, y_bottom, y_top):
+    """Solid line between the training-distance group and the unseen ones, labeled on both sides."""
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, FIG_W)
+    ax.set_ylim(0, fig.get_figheight())
+    ax.axis("off")
+    x = (GROUP_X[TRAIN_STANDOFF] + GROUP_X[TRAIN_STANDOFF + 1]) / 2
+    ax.plot([x, x], [y_bottom, y_top], color=INK, linewidth=1.2, solid_capstyle="butt", zorder=5)
+    left, right = DIVIDER_LABELS
+    ax.text(x - 0.06, y_top + 0.03, left, ha="right", va="bottom", fontsize=7, color=INK, path_effects=bold(INK))
+    ax.text(x + 0.06, y_top + 0.03, right, ha="left", va="bottom", fontsize=7, color=INK, path_effects=bold(INK))
+
+
 def add_legend(fig, y0):
     """Task color legend centered under the bar rows."""
     ax = ax_at(fig, y0, LEGEND_H)
@@ -170,7 +186,11 @@ def add_legend(fig, y0):
 
 
 def main():
-    """Render the figure to PDF and PNG."""
+    """Render the figure to PDF and PNG, with a dashed training box or a solid divider line."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--divider", action="store_true", help="solid training/unseen divider instead of the box")
+    divider = parser.parse_args().divider
+    out = OUT.with_name(OUT.name + "_divider") if divider else OUT
     fig_h = MARGIN_B + LEGEND_H + LEGEND_GAP + 2 * ROW_H + ROW_GAP + BOOM_GAP + BOOM_H - BOOM_OVERLAP + MARGIN_T
     fig = plt.figure(figsize=(FIG_W, fig_h))
     y = fig_h - MARGIN_T - BOOM_H
@@ -180,11 +200,14 @@ def main():
     for k, (name, counts) in enumerate(POLICIES.items()):
         y -= ROW_H + (ROW_GAP if k else 0)
         add_bars(fig, y, name, counts)
-    add_training_box(fig, y, box_top)
+    if divider:
+        add_divider(fig, y, box_top)
+    else:
+        add_training_box(fig, y, box_top)
     add_legend(fig, MARGIN_B)
-    fig.savefig(OUT.with_suffix(".pdf"), dpi=PDF_RASTER_DPI)
-    fig.savefig(OUT.with_suffix(".png"), dpi=PNG_WIDTH_PX / FIG_W)
-    print("wrote", OUT.with_suffix(".pdf"), OUT.with_suffix(".png"))
+    fig.savefig(out.with_suffix(".pdf"), dpi=PDF_RASTER_DPI)
+    fig.savefig(out.with_suffix(".png"), dpi=PNG_WIDTH_PX / FIG_W)
+    print("wrote", out.with_suffix(".pdf"), out.with_suffix(".png"))
 
 
 if __name__ == "__main__":
