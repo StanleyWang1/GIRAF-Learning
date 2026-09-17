@@ -28,6 +28,7 @@ BOOM_IMAGE = ROOT / "notes" / "figures" / "SUCCESS FIG.png"
 # Horizontal centers of the "1.0 m", "1.5 m", "2.0 m" labels as fractions of the full image width, measured from pixels.
 LABEL_FRACS_FULL = (0.480, 0.694, 0.906)
 IMAGE_CROP_LEFT = 0.08  # fraction of the image width trimmed off the left edge
+IMAGE_LABEL_TOP = 0.60  # top of the length labels as a fraction of the image height, measured from pixels
 LABEL_FRACS = tuple((f - IMAGE_CROP_LEFT) / (1 - IMAGE_CROP_LEFT) for f in LABEL_FRACS_FULL)
 
 TRIALS = 20
@@ -160,14 +161,14 @@ def add_training_box(fig, y_bottom, y_top):
             path_effects=bold(TRAIN_EDGE, 0.3), zorder=6)
 
 
-def add_divider(fig, y_bottom, y_top):
+def add_divider(fig, y_bottom, y_top, y_line_top):
     """Solid line between the training-distance group and the unseen ones, labeled on both sides."""
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_xlim(0, FIG_W)
     ax.set_ylim(0, fig.get_figheight())
     ax.axis("off")
     x = (GROUP_X[TRAIN_STANDOFF] + GROUP_X[TRAIN_STANDOFF + 1]) / 2
-    ax.plot([x, x], [y_bottom, y_top], color=TRAIN_EDGE, linewidth=1.2, solid_capstyle="butt", zorder=5)
+    ax.plot([x, x], [y_bottom, y_line_top], color=TRAIN_EDGE, linewidth=1.2, solid_capstyle="butt", zorder=5)
     unseen = [g for i, g in enumerate(GROUP_X) if i != TRAIN_STANDOFF]
     for label, cx in zip(DIVIDER_LABELS, (GROUP_X[TRAIN_STANDOFF], sum(unseen) / len(unseen))):
         ax.text(cx, y_top + 0.03, label, ha="center", va="bottom", fontsize=7, color=TRAIN_EDGE,
@@ -196,13 +197,14 @@ def main():
     fig = plt.figure(figsize=(FIG_W, fig_h))
     y = fig_h - MARGIN_T - BOOM_H
     add_boom(fig, y)
+    label_top = y + (1 - IMAGE_LABEL_TOP) * BOOM_H  # just above the "1.0 m" text in the illustration
     y += BOOM_OVERLAP - BOOM_GAP
     box_top = y + 0.04  # box stands just proud of the first row's headroom
     for k, (name, counts) in enumerate(POLICIES.items()):
         y -= ROW_H + (ROW_GAP if k else 0)
         add_bars(fig, y, name, counts)
     if divider:
-        add_divider(fig, y, box_top)
+        add_divider(fig, y, box_top, label_top)
     else:
         add_training_box(fig, y, box_top)
     add_legend(fig, MARGIN_B)
