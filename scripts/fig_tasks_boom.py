@@ -34,6 +34,7 @@ TASKS = [
 D3_INDEX = 2
 FIG_W = 7.16  # IEEE two-column text width in inches
 PNG_WIDTH_PX = 2000
+JPEG_QUALITY = 92  # lossy sibling of the PNG for size-constrained uploads
 FRAME_H = 0.78
 FRAME_W = FRAME_H * 4 / 3
 FRAME_GAP = 0.04
@@ -178,7 +179,8 @@ def main():
         print(f"{task[0]}: frames at t = {np.round(marks, 2).tolist()} s, d3 range {d3.min():.3f}-{d3.max():.3f} m")
     fig.savefig(out.with_suffix(".pdf"))
     fig.savefig(out.with_suffix(".png"), dpi=PNG_WIDTH_PX / FIG_W)
-    print("wrote", out.with_suffix(".pdf"), out.with_suffix(".png"))
+    fig.savefig(out.with_suffix(".jpg"), dpi=PNG_WIDTH_PX / FIG_W, pil_kwargs={"quality": JPEG_QUALITY})
+    print("wrote", out.with_suffix(".pdf"), out.with_suffix(".png"), out.with_suffix(".jpg"))
 
 
 if __name__ == "__main__":
