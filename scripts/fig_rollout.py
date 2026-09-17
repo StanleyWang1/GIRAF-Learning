@@ -167,10 +167,11 @@ def add_divider(fig, y_bottom, y_top):
     ax.set_ylim(0, fig.get_figheight())
     ax.axis("off")
     x = (GROUP_X[TRAIN_STANDOFF] + GROUP_X[TRAIN_STANDOFF + 1]) / 2
-    ax.plot([x, x], [y_bottom, y_top], color=INK, linewidth=1.2, solid_capstyle="butt", zorder=5)
-    left, right = DIVIDER_LABELS
-    ax.text(x - 0.06, y_top + 0.03, left, ha="right", va="bottom", fontsize=7, color=INK, path_effects=bold(INK))
-    ax.text(x + 0.06, y_top + 0.03, right, ha="left", va="bottom", fontsize=7, color=INK, path_effects=bold(INK))
+    ax.plot([x, x], [y_bottom, y_top], color=TRAIN_EDGE, linewidth=1.2, solid_capstyle="butt", zorder=5)
+    unseen = [g for i, g in enumerate(GROUP_X) if i != TRAIN_STANDOFF]
+    for label, cx in zip(DIVIDER_LABELS, (GROUP_X[TRAIN_STANDOFF], sum(unseen) / len(unseen))):
+        ax.text(cx, y_top + 0.03, label, ha="center", va="bottom", fontsize=7, color=TRAIN_EDGE,
+                path_effects=bold(TRAIN_EDGE))
 
 
 def add_legend(fig, y0):
